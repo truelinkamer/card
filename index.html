@@ -174,7 +174,7 @@ td.n b{display:block}td.n span{color:#5b6055;font-size:13px}
 /* ===== OPTIONAL: paste your Firebase settings here to turn on the dashboard + short links =====
    Example:  const FIREBASE_CONFIG={apiKey:"...",authDomain:"...",projectId:"...",appId:"..."};
    Leave as null to run without a dashboard (card data then travels inside the link). */
-const FIREBASE_CONFIG=null;
+const FIREBASE_CONFIG={apiKey:"AIzaSyBEA6KjxM0u-0czyYUvrx8maRcVYad0XmM",authDomain:"truelink-cards.firebaseapp.com",projectId:"truelink-cards",storageBucket:"truelink-cards.firebasestorage.app",messagingSenderId:"674028692383",appId:"1:674028692383:web:b3238e8bfcad5e800453aa"};
 const FB_VER="10.12.2";
 
 const T=[["ما قصرت","Well done"],["شكراً لجهودك","Thank you for your effort"],["أنت مميز","You are outstanding"],["عمل رائع","Great work"],["بصمتك واضحة","Your impact shows"]];
@@ -208,6 +208,8 @@ async function initFirebase(){
 }
 const ALPHA="23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 async function freeId(){for(let i=0;i<8;i++){const x=newId(),s=await fb.fs.getDoc(fb.fs.doc(fb.db,"cards",x));if(!s.exists())return x}throw new Error("id")}
+const withTimeout=(p,ms=15000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error("no response from the database")),ms))]);
+const errTxt=e=>" ("+((e&&(e.code||e.message))||e)+")";
 const newId=()=>{const a=new Uint32Array(8);crypto.getRandomValues(a);return [...a].map(x=>ALPHA[x%ALPHA.length]).join("")};
 
 /* ---- sheet ---- */
@@ -332,8 +334,8 @@ function initForm(){
    if(fb){
     const payload={...d,ph:photoBig?photoBig.split(",")[1]:""};
     let id=editId;
-    if(id){await fb.fs.updateDoc(fb.fs.doc(fb.db,"cards",id),{...payload,updated:fb.fs.serverTimestamp()})}
-    else{id=await freeId();await fb.fs.setDoc(fb.fs.doc(fb.db,"cards",id),{...payload,created:fb.fs.serverTimestamp(),opens:0,downloads:0,lastOpened:null,lastDownloaded:null})}
+    if(id){await withTimeout(fb.fs.updateDoc(fb.fs.doc(fb.db,"cards",id),{...payload,updated:fb.fs.serverTimestamp()}))}
+    else{id=await withTimeout(freeId());await withTimeout(fb.fs.setDoc(fb.fs.doc(fb.db,"cards",id),{...payload,created:fb.fs.serverTimestamp(),opens:0,downloads:0,lastOpened:null,lastDownloaded:null}))}
     showLink(base+"?"+id,id);
     $("lh").textContent=(editId?"Card updated. The same link now shows the new version. · تم تحديث البطاقة.":"Card saved to the dashboard. Send this link to the employee. · تم حفظ البطاقة، أرسل الرابط للموظف.");
     editId=null;$("mk").textContent="Create link · إنشاء الرابط";$("cancel").style.display="none";$("fh").textContent="Create a card · إنشاء بطاقة";
@@ -342,7 +344,7 @@ function initForm(){
     const url=base+"?c="+enc(pack(d,photoSmall?photoSmall.split(",")[1]:""));showLink(url);
     $("lh").textContent=url.length>2500?"This link is long because of the photo. Create it again without a photo if it breaks in a chat app. · الرابط طويل بسبب الصورة.":"Send this link to the employee. (Dashboard is not set up, so this card is not saved.) · أرسل الرابط للموظف. لم يتم حفظ البطاقة لأن لوحة التحكم غير مفعلة.";
    }
-  }catch(e){linkErr("Could not save. Check your internet connection and the database rules. · تعذر الحفظ.")}
+  }catch(e){linkErr("Could not save. Check your internet connection and the database rules. · تعذر الحفظ."+errTxt(e))}
   btn.disabled=false;
  });
  $("cp").addEventListener("click",async()=>{if(!$("lk").value)return;try{await navigator.clipboard.writeText($("lk").value)}catch(e){$("lk").select();document.execCommand("copy")}$("cp").textContent="Copied · تم النسخ";setTimeout(()=>$("cp").textContent="Copy · نسخ",1800)});
@@ -356,7 +358,7 @@ async function loadDash(){
  try{
   const s=await fb.fs.getDocs(fb.fs.query(fb.fs.collection(fb.db,"cards"),fb.fs.orderBy("created","desc")));
   rows=s.docs.map(x=>({id:x.id,...x.data()}));$("tab-dash").dataset.loaded="1";renderDash();
- }catch(e){$("dbody").innerHTML='<tr><td colspan="9">Could not load the cards. Check your internet connection and the database rules. · تعذر تحميل البطاقات.</td></tr>'}
+ }catch(e){$("dbody").innerHTML='<tr><td colspan="9">Could not load the cards. Check your internet connection and the database rules. · تعذر تحميل البطاقات.'+esc(errTxt(e))+'</td></tr>'}
 }
 function renderDash(){
  const q=$("dq").value.trim().toLowerCase();
