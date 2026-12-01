@@ -44,11 +44,11 @@ button:disabled{opacity:.6}
 .logo{left:56px;top:34px;height:92px}
 .t-ar{left:60px;top:126px;width:580px;text-align:center;font-size:104px;font-weight:800;line-height:1.2;color:#0b7d3f}
 .t-en{left:60px;top:252px;width:580px;text-align:center;font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:600;font-size:42px;line-height:1.2}
-.rule{left:300px;top:308px;width:90px;height:6px;border-radius:3px;background:#ed1c24}
-.who{left:60px;top:330px;width:520px}
+.rule{left:300px;top:312px;width:90px;height:6px;border-radius:3px;background:#ed1c24}
+.who{left:60px;top:334px;width:520px}
 .who .e1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;font-size:40px;line-height:1.2}
-.who .a1{font-size:32px;font-weight:700;line-height:1.35}
-.who .fr{font-size:22px;color:#4a4f45;line-height:1.5;margin-top:2px}
+.who .a1{font-size:32px;font-weight:700;line-height:1.35;margin-top:8px}
+.who .fr{font-size:22px;color:#4a4f45;line-height:1.5;margin-top:18px}
 .ph{display:none;left:690px;top:215px;width:210px;height:210px;border-radius:50%;background-size:cover;background-position:center;border:8px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 .bh{left:40px;top:30px;width:580px;text-align:center}
 .bh .a{font-size:38px;font-weight:800;color:#0b7d3f;line-height:1.3;white-space:nowrap}
@@ -190,6 +190,10 @@ const enc=o=>{const b=new TextEncoder().encode(JSON.stringify(o));let s="";b.for
 const dec=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";const bin=atob(s),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return JSON.parse(new TextDecoder().decode(b))};
 const b2u=u8=>{let s="";u8.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
 const u2b=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";const bin=atob(s),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b};
+const defE=n=>`Dear ${n}, keep being a role model of positivity and teamwork with all teams.`;
+const defA=n=>`عزيزي ${n}، كن كما أنت مثالاً للإيجابية والتعاون مع كافة فرق العمل`;
+const pack=(d,ph)=>[d.p,d.tE,d.tA,d.fE,d.fA,d.v.reduce((m,i)=>m|(1<<i),0),d.mE===defE(d.tE)?"":d.mE,d.mA===defA(d.tA)?"":d.mA,d.d,ph||""];
+const unpack=x=>Array.isArray(x)?{p:x[0],tE:x[1],tA:x[2],fE:x[3],fA:x[4],v:V.map((_,i)=>i).filter(i=>x[5]&(1<<i)),mE:x[6]||defE(x[1]),mA:x[7]||defA(x[2]),d:x[8],ph:x[9]}:x;
 async function encZ(o){const st=new Blob([new TextEncoder().encode(JSON.stringify(o))]).stream().pipeThrough(new CompressionStream("deflate-raw"));return b2u(new Uint8Array(await new Response(st).arrayBuffer()))}
 async function decZ(s){const st=new Blob([u2b(s)]).stream().pipeThrough(new DecompressionStream("deflate-raw"));return JSON.parse(new TextDecoder().decode(await new Response(st).arrayBuffer()))}
 
@@ -203,7 +207,8 @@ async function initFirebase(){
  fb={fs,db:fs.getFirestore(a)};
 }
 const ALPHA="23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-const newId=()=>{const a=new Uint32Array(10);crypto.getRandomValues(a);return [...a].map(x=>ALPHA[x%ALPHA.length]).join("")};
+async function freeId(){for(let i=0;i<8;i++){const x=newId(),s=await fb.fs.getDoc(fb.fs.doc(fb.db,"cards",x));if(!s.exists())return x}throw new Error("id")}
+const newId=()=>{const a=new Uint32Array(8);crypto.getRandomValues(a);return [...a].map(x=>ALPHA[x%ALPHA.length]).join("")};
 
 /* ---- sheet ---- */
 function fitText(el,start){el.style.fontSize=start+"px";el.style.whiteSpace="nowrap";let s=start;while(el.scrollWidth>el.clientWidth+1&&s>18){s-=2;el.style.fontSize=s+"px"}}
@@ -328,16 +333,14 @@ function initForm(){
     const payload={...d,ph:photoBig?photoBig.split(",")[1]:""};
     let id=editId;
     if(id){await fb.fs.updateDoc(fb.fs.doc(fb.db,"cards",id),{...payload,updated:fb.fs.serverTimestamp()})}
-    else{id=newId();await fb.fs.setDoc(fb.fs.doc(fb.db,"cards",id),{...payload,created:fb.fs.serverTimestamp(),opens:0,downloads:0,lastOpened:null,lastDownloaded:null})}
-    showLink(base+"?id="+id,id);
+    else{id=await freeId();await fb.fs.setDoc(fb.fs.doc(fb.db,"cards",id),{...payload,created:fb.fs.serverTimestamp(),opens:0,downloads:0,lastOpened:null,lastDownloaded:null})}
+    showLink(base+"?"+id,id);
     $("lh").textContent=(editId?"Card updated. The same link now shows the new version. · تم تحديث البطاقة.":"Card saved to the dashboard. Send this link to the employee. · تم حفظ البطاقة، أرسل الرابط للموظف.");
     editId=null;$("mk").textContent="Create link · إنشاء الرابط";$("cancel").style.display="none";$("fh").textContent="Create a card · إنشاء بطاقة";
     if($("tab-dash").dataset.loaded)loadDash();
    }else{
-    const x={...d};if(photoSmall)x.ph=photoSmall.split(",")[1];
-    let key="c",val;try{val=await encZ(x);key="z"}catch(e){val=enc(x)}
-    const url=base+"?"+key+"="+val;showLink(url);
-    $("lh").textContent=url.length>5000?"This link is long because of the photo. Create it again without a photo if it breaks in a chat app. · الرابط طويل بسبب الصورة.":"Send this link to the employee. (Dashboard is not set up, so this card is not saved.) · أرسل الرابط للموظف. لم يتم حفظ البطاقة لأن لوحة التحكم غير مفعلة.";
+    const url=base+"?c="+enc(pack(d,photoSmall?photoSmall.split(",")[1]:""));showLink(url);
+    $("lh").textContent=url.length>2500?"This link is long because of the photo. Create it again without a photo if it breaks in a chat app. · الرابط طويل بسبب الصورة.":"Send this link to the employee. (Dashboard is not set up, so this card is not saved.) · أرسل الرابط للموظف. لم يتم حفظ البطاقة لأن لوحة التحكم غير مفعلة.";
    }
   }catch(e){linkErr("Could not save. Check your internet connection and the database rules. · تعذر الحفظ.")}
   btn.disabled=false;
@@ -347,7 +350,7 @@ function initForm(){
 }
 
 /* ---- dashboard ---- */
-const linkOf=id=>(getBase()||"")+"?id="+id;
+const linkOf=id=>(getBase()||"")+"?"+id;
 async function loadDash(){
  $("dbody").innerHTML='<tr><td colspan="9">Loading… · جاري التحميل</td></tr>';
  try{
@@ -411,12 +414,12 @@ function startAdmin(){
 }
 /* ---- start ---- */
 (async()=>{
- const sp=new URLSearchParams(location.search),id=sp.get("id"),z=sp.get("z"),c=sp.get("c");
+ const sp=new URLSearchParams(location.search),z=(sp.get("z")||"").replace(/[^A-Za-z0-9_-]/g,""),c=(sp.get("c")||"").replace(/[^A-Za-z0-9_-]/g,""),id=sp.get("id")||(location.search.match(/^\?([A-Za-z0-9]{6,12})$/)||[])[1];
  if(id){await viewFromDb(id);return}
  if(z||c){
   viewerMode();let data=null;
-  try{data=z?await decZ(z):dec(c)}catch(e){}
-  if(!data){setNotice("This link is not complete. Ask for the link again. · الرابط غير مكتمل، اطلب الرابط مرة أخرى.",true);return}
+  try{data=unpack(z?await decZ(z):dec(c));if(!data||typeof data.tE!=="string")data=null}catch(e){}
+  if(!data){setNotice("This link is incomplete or was cut by the chat app. Please ask for a new link. · الرابط غير مكتمل، اطلب رابطاً جديداً.",true);return}
   document.title=data.tE+" | Appreciation Card";lastName=data.tE;
   drawSheet(data,data.ph?"data:image/jpeg;base64,"+data.ph:"");
   $("addph").style.display="block";
